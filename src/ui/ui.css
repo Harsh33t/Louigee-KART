@@ -1614,8 +1614,9 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   background:
     radial-gradient(ellipse 90% 80% at 50% 42%, rgba(26, 15, 9, 0.30), rgba(18, 10, 5, 0.80) 82%),
     linear-gradient(200deg, rgba(58, 34, 22, 0.42), rgba(20, 11, 6, 0.62));
-  backdrop-filter: blur(14px) saturate(1.25) brightness(0.82);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25) brightness(0.82);
+  /* The world is fully pre-warmed behind the boot curtain. Keep it sharp on
+     menus too: a backdrop blur looked like unfinished rendering on launch and
+     costs an extra full-screen compositing pass on laptop GPUs. */
 }
 .kr-screen > .kr-screen-in {
   position: relative;
@@ -1652,6 +1653,72 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   text-transform: uppercase;
   color: rgba(255, 226, 174, 0.86);
   text-shadow: 0 0.1em 0.4em rgba(20, 10, 4, 0.9);
+}
+
+.kr-credit {
+  margin-top: 0.8vmin;
+  font-size: clamp(10px, 1.35vmin, 17px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  text-transform: uppercase;
+  color: rgba(248, 242, 230, 0.68);
+  text-shadow: 0 0.1em 0.35em rgba(20, 10, 4, 0.9);
+}
+
+.kr-championship {
+  margin-top: 0.7vmin;
+  padding: 0.5em 0.85em;
+  border: 1px solid rgba(255, 208, 106, 0.32);
+  border-radius: 999px;
+  color: #ffe5a9;
+  font-size: clamp(10px, 1.3vmin, 16px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.kr-objective {
+  margin-top: 1vmin;
+  max-width: min(680px, 88vw);
+  font-size: clamp(11px, 1.5vmin, 18px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: rgba(248, 242, 230, 0.84);
+}
+
+.kr-levels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 1.2vmin, 16px);
+  margin: clamp(10px, 1.7vmin, 20px) 0 0;
+}
+.kr-level {
+  min-width: min(310px, 41vw);
+  padding: 0.75em 1em;
+  border: 1px solid rgba(255, 233, 180, 0.34);
+  border-radius: 0.65em;
+  background: rgba(8, 12, 24, 0.5);
+  color: rgba(248, 242, 230, 0.8);
+  font-size: clamp(10px, 1.35vmin, 16px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  cursor: pointer;
+}
+.kr-level.sel { border-color: #ffd36b; background: rgba(255, 190, 65, 0.18); color: #fff4d5; box-shadow: 0 0 1.2em rgba(255, 188, 64, 0.2); }
+.kr-reward {
+  margin: 0.8em 0 0;
+  padding: 0.7em 0.9em;
+  border: 1px solid rgba(255, 208, 106, 0.38);
+  border-radius: 0.55em;
+  color: #ffe5a9;
+  font-size: clamp(11px, 1.45vmin, 17px);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-align: center;
 }
 
 .kr-prompt {
