@@ -11,11 +11,11 @@
  * `?ui=title|select|pause|results` forces a screen, for capture and review.
  */
 import { RaceState, type Ctx, type IKart, type KartStats } from '../types';
-import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
+import { el, formatClock, formatDelta, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
+import { loadRecordBook, recordRaceResult, saveRecordBook, type RaceLevel, type RecordUpdate } from '../game/Records.mjs';
 
 export type ScreenName = 'none' | 'title' | 'select' | 'pause' | 'results';
-type RaceLevel = 'grand-prix' | 'sprint';
 const CHAMPIONSHIP_POINTS_KEY = 'louigee-cart-championship-points';
 
 /** Stat display ranges — the roster multipliers live inside these. */
@@ -179,6 +179,10 @@ export class Menus {
   private rewardEl!: HTMLDivElement;
   private championshipEl!: HTMLDivElement;
   private championshipPoints = 0;
+  private recordEl!: HTMLDivElement;
+  private recordBook = loadRecordBook();
+  private recordComparison: { update: RecordUpdate; raceTimeSeconds: number; bestLapSeconds: number | null } | null = null;
+  private recordCaptured = false;
   private startButton!: HTMLDivElement;
   private readonly levelButtons: Partial<Record<RaceLevel, HTMLDivElement>> = {};
   private level: RaceLevel = 'grand-prix';
@@ -409,6 +413,8 @@ export class Menus {
     this.resultsBuilt = false;
     this.resultsFinished = -1;
     this.finishTimes.clear();
+    this.recordComparison = null;
+    this.recordCaptured = false;
     // Hand the choice over BEFORE resetting. This line is the whole point of
     // the select screen: without it `this.selected` only ever moved a CSS
     // highlight, and every race was driven in kart 0 whatever was clicked.
@@ -638,6 +644,7 @@ export class Menus {
     right.style.flexDirection = 'column';
     this.lapsEl = el('div', 'kr-laps', right);
     this.rewardEl = el('div', 'kr-reward', right);
+    this.recordEl = el('div', 'kr-record', right);
 
     const list = el('div', 'kr-menu-list kr-stage', inner);
     const again = el('div', 'kr-btn', list, 'Race again');
@@ -704,6 +711,22 @@ export class Menus {
     const order: IKart[] = race.standings.length ? race.standings : race.karts;
 
     const place = player ? player.place : 1;
+    if (player?.finished && !this.recordCaptured) {
+      const raceTimeSeconds = this.finishTimes.get(player.id) ?? race.raceTime;
+      const bestLap = race.lapTimes.reduce((best, time) => time > 0 && time < best ? time : best, Infinity);
+      const bestLapSeconds = Number.isFinite(bestLap) ? bestLap : null;
+      const update = recordRaceResult(this.recordBook, this.level, {
+        raceTimeSeconds,
+        bestLapSeconds,
+        place,
+      });
+      if (update.recorded) {
+        this.recordBook = update.book;
+        saveRecordBook(this.recordBook);
+        this.recordComparison = { update, raceTimeSeconds, bestLapSeconds };
+      }
+      this.recordCaptured = true;
+    }
     this.resultTitle.textContent =
       place === 1 ? 'Winner — race won' : place <= 3 ? `Podium — ${place}${ordinalSuffix(place)} place` : `Race complete — ${place}${ordinalSuffix(place)} place`;
 
@@ -748,5 +771,39 @@ export class Menus {
     el('b', undefined, total, 'Total');
     el('em', undefined, total,
       formatClock(player ? (this.finishTimes.get(player.id) ?? race.raceTime) : race.raceTime, 3));
+    this.fillRecordSummary();
+  }
+
+  private fillRecordSummary() {
+    const saved = this.recordBook.levels[this.level];
+    const comparison = this.recordComparison;
+    const label = this.level === 'grand-prix' ? 'Grand Prix' : 'Coastline Sprint';
+    this.recordEl.textContent = '';
+    el('div', 'kr-record-title', this.recordEl, `${label} personal records`);
+
+    const raceRow = el('div', 'kr-record-row', this.recordEl);
+    el('span', 'kr-record-label', raceRow, 'Race');
+    el('strong', undefined, raceRow, saved.bestRaceTime === null ? '—' : formatClock(saved.bestRaceTime, 3));
+    const raceNote = comparison
+      ? comparison.update.newRaceBest
+        ? 'NEW PB'
+        : `This run ${formatDelta(comparison.raceTimeSeconds - comparison.update.previous.bestRaceTime)}`
+      : saved.bestRaceTime === null ? 'Not set' : 'Saved';
+    el('small', comparison?.update.newRaceBest ? 'new' : undefined, raceRow, raceNote);
+
+    const lapRow = el('div', 'kr-record-row', this.recordEl);
+    el('span', 'kr-record-label', lapRow, 'Lap');
+    el('strong', undefined, lapRow, saved.bestLapTime === null ? '—' : formatClock(saved.bestLapTime, 3));
+    const lapNote = comparison
+      ? comparison.update.newLapBest
+        ? 'NEW PB'
+        : comparison.bestLapSeconds !== null && comparison.update.previous.bestLapTime !== null
+          ? `This lap ${formatDelta(comparison.bestLapSeconds - comparison.update.previous.bestLapTime)}`
+          : 'No split this run'
+      : saved.bestLapTime === null ? 'Not set' : 'Saved';
+    el('small', comparison?.update.newLapBest ? 'new' : undefined, lapRow, lapNote);
+
+    const finish = saved.bestPlace === null ? 'No finish yet' : `Best finish ${saved.bestPlace}${ordinalSuffix(saved.bestPlace)}`;
+    el('div', 'kr-record-foot', this.recordEl, `${saved.completedRaces} completed · ${finish}`);
   }
 }
