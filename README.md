@@ -23,8 +23,4 @@ Open `http://127.0.0.1:4174/` in a modern desktop browser.
 Finish as high as possible to earn championship points. The total is stored
 locally in your browser.
 
-## Credits and license
 
-LOUIGEE KART is a rebranded and modified distribution of **Kart Royale**,
-originally created by Ryan Campbell. The original source, copyright notice, and
-MIT license are retained in [LICENSE](LICENSE).
