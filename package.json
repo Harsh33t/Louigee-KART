@@ -1,7 +1,7 @@
 {
-  "name": "kart-game",
+  "name": "louigee-cart",
   "version": "1.0.0",
-  "description": "",
+  "description": "LOUIGEE CART — a rebranded distribution of Kart Royale.",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Harsheet Dwivedi",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "n8ao": "^2.0.0",
