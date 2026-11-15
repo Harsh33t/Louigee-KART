@@ -15,6 +15,8 @@ import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
 
 export type ScreenName = 'none' | 'title' | 'select' | 'pause' | 'results';
+type RaceLevel = 'grand-prix' | 'sprint';
+const CHAMPIONSHIP_POINTS_KEY = 'louigee-cart-championship-points';
 
 /** Stat display ranges — the roster multipliers live inside these. */
 const STAT_RANGE: [number, number] = [0.74, 1.24];
@@ -96,16 +98,16 @@ const LOGO_SVG = `
       <path d="M 104 292 L 800 266 L 795 320 L 99 346 Z" fill="none" stroke="#181425" stroke-width="4.5"/>
     </g>
 
-    <text class="kr-logo-wm" font-size="104" letter-spacing="10"
+    <text class="kr-logo-wm" font-size="86" letter-spacing="8"
           fill="url(#krCream)" stroke="#181425" stroke-width="17"
           paint-order="stroke" stroke-linejoin="round">
-      <textPath href="#krArc" startOffset="50%" text-anchor="middle">KART</textPath>
+      <textPath href="#krArc" startOffset="50%" text-anchor="middle">LOUIGEE</textPath>
     </text>
 
-    <text class="kr-logo-wm" x="450" y="322" font-size="152" letter-spacing="6"
+    <text class="kr-logo-wm" x="450" y="322" font-size="152" letter-spacing="12"
           text-anchor="middle" fill="url(#krGold)" stroke="#181425" stroke-width="19"
           paint-order="stroke" stroke-linejoin="round"
-          transform="skewX(-7) translate(39 0)">ROYALE</text>
+          transform="skewX(-7) translate(39 0)">CART</text>
 
     <path d="M 118 358 Q 450 386 786 344" fill="none" stroke="url(#krSwoosh)"
           stroke-width="11" stroke-linecap="round"/>
@@ -174,9 +176,20 @@ export class Menus {
   private pauseOrderKey = '';
   private lapsEl!: HTMLDivElement;
   private resultTitle!: HTMLDivElement;
+  private rewardEl!: HTMLDivElement;
+  private championshipEl!: HTMLDivElement;
+  private championshipPoints = 0;
+  private startButton!: HTMLDivElement;
+  private readonly levelButtons: Partial<Record<RaceLevel, HTMLDivElement>> = {};
+  private level: RaceLevel = 'grand-prix';
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'kr-screens', parent);
+    // Championship points belong to the local player profile, not one page
+    // load. Keep the total on this device and fail safely in privacy modes.
+    try {
+      this.championshipPoints = Math.max(0, Number.parseInt(localStorage.getItem(CHAMPIONSHIP_POINTS_KEY) ?? '0', 10) || 0);
+    } catch { /* storage is optional; the in-session total still works */ }
     // Sibling of `.kr-screens`, not a child: the tap-anywhere-confirm listener
     // below is on `this.root`, and a tap on a SETTING must not also start the
     // race. Its own listeners stop propagation before the touch pad sees it.
@@ -199,7 +212,10 @@ export class Menus {
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.blocking) return;
       const t = e.target as HTMLElement;
-      if (t.closest('.kr-btn, .kr-card')) return;
+      // Level cards are selections, not a tap-anywhere confirmation. Without
+      // this exclusion a mouse/touch click selected Sprint and immediately
+      // started it on the next frame.
+      if (t.closest('.kr-btn, .kr-card, .kr-level')) return;
       this.tapConfirm = true;
     });
 
@@ -397,7 +413,30 @@ export class Menus {
     // the select screen: without it `this.selected` only ever moved a CSS
     // highlight, and every race was driven in kart 0 whatever was clicked.
     ctx.race.selectKart(this.selected);
+    // Two playable race levels share the original circuit and mechanics while
+    // giving players distinct objectives: the full Grand Prix and a one-lap
+    // Sprint. Set this before reset so every HUD and finish condition agrees.
+    (ctx.race as unknown as { totalLaps: number }).totalLaps =
+      this.level === 'grand-prix' ? 3 : 1;
     ctx.race.reset();
+  }
+
+  private selectLevel(level: RaceLevel) {
+    this.level = level;
+    for (const [name, button] of Object.entries(this.levelButtons) as [RaceLevel, HTMLDivElement][]) {
+      button.classList.toggle('sel', name === level);
+    }
+    this.startButton.textContent = level === 'grand-prix' ? 'Start Grand Prix' : 'Start Sprint';
+  }
+
+  private syncChampionshipTotal() {
+    this.championshipEl.textContent = `Championship points: ${this.championshipPoints}`;
+  }
+
+  private awardChampionshipPoints(points: number) {
+    this.championshipPoints += points;
+    try { localStorage.setItem(CHAMPIONSHIP_POINTS_KEY, String(this.championshipPoints)); } catch { /* in-session total remains */ }
+    this.syncChampionshipTotal();
   }
 
   // ------------------------------------------------------------------ build
@@ -417,6 +456,9 @@ export class Menus {
     wrap.style.alignItems = 'center';
     wrap.innerHTML = LOGO_SVG.replace('RAYS', buildRays());
     el('div', 'kr-sub', wrap, 'Sunset Bay Circuit');
+    el('div', 'kr-credit', wrap, 'Created by Harsheet Dwivedi');
+    this.championshipEl = el('div', 'kr-championship', wrap);
+    this.syncChampionshipTotal();
     // Built empty; `syncTouchCopy` fills it from `ctx.input.touch` every time
     // that flips. This used to run its OWN `matchMedia('(pointer: coarse)')`
     // probe once, in the constructor — which is exactly the check that fails on
@@ -470,10 +512,19 @@ export class Menus {
     const inner = s.firstElementChild as HTMLDivElement;
     const head = el('div', 'kr-stage', inner);
     el('div', 'kr-title kr-gold', head, 'Choose your racer');
+    el('div', 'kr-objective', head,
+      'Objective: finish first. A cinematic grid intro plays before every race.');
     this.rosterEl = el('div', 'kr-roster kr-stage', inner);
+    const levels = el('div', 'kr-levels kr-stage', inner);
+    const grandPrix = el('div', 'kr-level sel', levels, 'Level 1 · Grand Prix · 3 laps');
+    const sprint = el('div', 'kr-level', levels, 'Level 2 · Coastline Sprint · 1 lap');
+    this.levelButtons['grand-prix'] = grandPrix;
+    this.levelButtons.sprint = sprint;
+    grandPrix.onclick = () => this.selectLevel('grand-prix');
+    sprint.onclick = () => this.selectLevel('sprint');
     const go = el('div', 'kr-menu-list kr-stage', inner);
-    const btn = el('div', 'kr-btn sel', go, 'Start race');
-    btn.onclick = () => this.startRace(this.ctx);
+    this.startButton = el('div', 'kr-btn sel', go, 'Start Grand Prix');
+    this.startButton.onclick = () => this.startRace(this.ctx);
     return s;
   }
 
@@ -586,6 +637,7 @@ export class Menus {
     right.style.display = 'flex';
     right.style.flexDirection = 'column';
     this.lapsEl = el('div', 'kr-laps', right);
+    this.rewardEl = el('div', 'kr-reward', right);
 
     const list = el('div', 'kr-menu-list kr-stage', inner);
     const again = el('div', 'kr-btn', list, 'Race again');
@@ -644,6 +696,7 @@ export class Menus {
   private fillResults(ctx: Ctx) {
     // Second and subsequent builds land on a board the player is already
     // reading; only the first one gets the staggered entrance.
+    const firstResultsBuild = !this.resultsBuilt;
     this.standingsEl.classList.toggle('settled', this.resultsBuilt);
     this.resultsBuilt = true;
     const race = ctx.race;
@@ -652,7 +705,12 @@ export class Menus {
 
     const place = player ? player.place : 1;
     this.resultTitle.textContent =
-      place === 1 ? 'Winner' : `${place}${ordinalSuffix(place)} place`;
+      place === 1 ? 'Winner — race won' : place <= 3 ? `Podium — ${place}${ordinalSuffix(place)} place` : `Race complete — ${place}${ordinalSuffix(place)} place`;
+
+    const championshipPoints = [20, 15, 12, 10, 8, 6, 4, 2];
+    const points = championshipPoints[Math.max(0, place - 1)] ?? 1;
+    if (firstResultsBuild) this.awardChampionshipPoints(points);
+    this.rewardEl.textContent = `Reward: +${points} points · Total: ${this.championshipPoints}`;
 
     this.standingsEl.textContent = '';
     order.forEach((k, i) => {
