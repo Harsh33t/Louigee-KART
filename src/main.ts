@@ -56,6 +56,10 @@ const parent = document.getElementById('app')!;
  * null and let the caller keep what it had.
  */
 const MIN_SURFACE = 16;
+// Keep the opaque boot curtain up long enough for the first full-resolution
+// compositor frames to settle after the shader/geometry pre-warm. Eight frames
+// can still expose a soft temporal/post-process history on slower GPUs.
+const BOOT_SETTLE_FRAMES = 24;
 
 function viewportSize(): { w: number; h: number } | null {
   let w = Math.round(parent.clientWidth || 0);
@@ -877,7 +881,7 @@ function frame(now: number) {
   }
   lastTickPresented = presented;
 
-  if (ctx.frame === 8) {
+  if (ctx.frame === BOOT_SETTLE_FRAMES) {
     (window as any).__gameReady = true;
     dismissBootScreen();
   }
