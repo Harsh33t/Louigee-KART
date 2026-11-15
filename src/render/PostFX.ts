@@ -45,7 +45,7 @@ import {
 } from 'postprocessing';
 // @ts-ignore — n8ao ships no type declarations, and we may not add a .d.ts here.
 import { N8AOPostPass } from 'n8ao';
-import { Quality, type Ctx } from '../types';
+import { Quality, RaceState, type Ctx } from '../types';
 
 /**
  * The fraction of the drawing buffer the depth-of-field effect runs its own
@@ -1483,6 +1483,10 @@ export class PostFX {
     }
 
     if (this.dof !== null) {
+      // The title screen is a live world render, not a loading placeholder.
+      // Keep it crisp while the boot curtain hands off to it; the cinematic
+      // depth-of-field returns for the actual race unchanged.
+      this.dof.blendMode.opacity.value = ctx.race.state === RaceState.Menu ? 0 : 1;
       if (player !== undefined && player !== null) {
         _dofTarget.copy(player.position);
         this.dof.target = _dofTarget;
